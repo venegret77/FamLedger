@@ -28,14 +28,19 @@ public class BudgetController(
     ICategorySpendingLimitService categoryLimitService,
     IReconciliationService reconciliationService) : ControllerBase
 {
-    private async Task<(Domain.Entities.BudgetContext Context, Domain.Entities.BudgetPeriod Period)> GetActiveContextAsync(CancellationToken ct)
+    private async Task<Domain.Entities.BudgetContext> GetActiveBudgetAsync(CancellationToken ct)
     {
         var user = await userService.GetByIdAsync(User.GetUserId(), ct)
             ?? throw new InvalidOperationException("User not found");
         if (user.ActiveContextId is null) throw new InvalidOperationException("No active context");
-        var context = await db.BudgetContexts.FirstOrDefaultAsync(
+        return await db.BudgetContexts.FirstOrDefaultAsync(
             context => context.Id == user.ActiveContextId && context.Members.Any(member => member.UserId == user.Id), ct)
             ?? throw new InvalidOperationException("Context not found");
+    }
+
+    private async Task<(Domain.Entities.BudgetContext Context, Domain.Entities.BudgetPeriod Period)> GetActiveContextAsync(CancellationToken ct)
+    {
+        var context = await GetActiveBudgetAsync(ct);
         var period = await periodService.EnsureActivePeriodAsync(context, ct);
         return (context, period);
     }
@@ -125,6 +130,24 @@ public class BudgetController(
             byCategory = detail.ByCategory.Select(c => new { c.Name, c.Amount, c.Count }),
             byDay = detail.ByDay.Select(d => new { date = d.Date, d.Spent, d.TopUps })
         });
+    }
+
+    [HttpGet("reports/expenses")]
+    public async Task<IActionResult> ExpenseReport(
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromServices] IExpenseReportService reportService,
+        CancellationToken ct)
+    {
+        if (from is null)
+            return BadRequest(new { message = "Укажите дату начала." });
+
+        var endDate = to ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        if (from.Value > endDate)
+            return BadRequest(new { message = "Дата окончания должна быть не раньше даты начала." });
+
+        var context = await GetActiveBudgetAsync(ct);
+        return Ok(await reportService.GetAsync(context, from.Value, endDate, ct));
     }
 
     [HttpPost("periods/close")]

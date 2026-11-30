@@ -291,6 +291,20 @@ export interface TransactionTotals {
   days: { date: string; net: number }[]
 }
 
+export interface ExpenseReport {
+  from: string
+  to: string
+  baseCurrency: string
+  totalBaseAmount: number
+  totalEurAmount: number | null
+  categories: {
+    categoryId: string | null
+    name: string
+    baseAmount: number
+    eurAmount: number | null
+  }[]
+}
+
 export interface Reminder {
   id: string
   kind: ReminderKind

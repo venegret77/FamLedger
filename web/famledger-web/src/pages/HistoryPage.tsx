@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchTransactionsForReport, usePeriodHistory, usePeriods, useTransactions } from '../api/hooks'
+import { fetchTransactionsForReport, useMe, usePeriodHistory, usePeriods, useTransactions } from '../api/hooks'
+import { ExpenseReport } from '../components/ExpenseReport'
 import { Card, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { EmptyState, PageHeader, Spinner, Tabs, Badge } from '../components/ui/Tabs'
@@ -21,7 +22,25 @@ const viewTabs = [
   { id: 'list', label: 'Операции' },
 ]
 
+const historyTabs = [
+  { id: 'periods', label: 'По месяцам' },
+  { id: 'dates', label: 'По датам' },
+]
+
 export function HistoryPage() {
+  const [activeTab, setActiveTab] = useState('periods')
+  const { data: user } = useMe()
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="История" />
+      <Tabs tabs={historyTabs} activeTab={activeTab} onChange={setActiveTab} />
+      {activeTab === 'dates' ? <ExpenseReport key={user?.activeContextId} /> : <PeriodHistory />}
+    </div>
+  )
+}
+
+function PeriodHistory() {
   const { showToast } = useToast()
   const { data: periods, isLoading, isError, refetch } = usePeriods()
   const [selectedId, setSelectedId] = useState<string>('')
@@ -107,52 +126,31 @@ export function HistoryPage() {
 
   if (!periods?.length) {
     return (
-      <div className="space-y-6">
-        <PageHeader title="История" subtitle="Закрытые месяцы и статистика" />
-        <EmptyState
-          title="Пока нет периодов"
-          description="История появится после первого месяца."
-        />
-      </div>
+      <EmptyState title="Пока нет периодов" description="История появится после первого месяца." />
     )
   }
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="История"
-        subtitle="Просмотр месяцев: сводка, категории, дни и операции"
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!reportReady}
-              onClick={() => void exportReport(true)}
-            >
-              Копировать отчёт
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={!reportReady}
-              onClick={() => void exportReport(false)}
-            >
-              Скачать .md
-            </Button>
-          </div>
-        }
-      />
-
-      <Select
-        label="Период"
-        value={selectedId}
-        onChange={(e) => {
-          setSelectedId(e.target.value)
-          setActiveTab('overview')
-        }}
-        options={periodOptions}
-      />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Select
+          label="Период"
+          value={selectedId}
+          onChange={(e) => {
+            setSelectedId(e.target.value)
+            setActiveTab('overview')
+          }}
+          options={periodOptions}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" disabled={!reportReady} onClick={() => void exportReport(true)}>
+            Копировать отчёт
+          </Button>
+          <Button disabled={!reportReady} onClick={() => void exportReport(false)}>
+            Скачать .md
+          </Button>
+        </div>
+      </div>
 
       <Tabs tabs={viewTabs} activeTab={activeTab} onChange={setActiveTab} />
 

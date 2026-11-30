@@ -7,6 +7,7 @@ import type {
   CreateTransactionRequest,
   CreateTransactionResponse,
   Debt,
+  ExpenseReport,
   FamilyInfo,
   FamilyMemberRole,
   Income,
@@ -102,6 +103,15 @@ export function useTransactionTotals(enabled = true) {
     queryKey: [...queryKeys.transactions, 'totals', user?.activeContextId] as const,
     queryFn: ({ signal }) => apiFetch<TransactionTotals>('/api/transactions/totals', { signal }),
     enabled,
+  })
+}
+
+export function useExpenseReport() {
+  return useMutation({
+    mutationFn: ({ from, to }: { from: string; to: string }) => {
+      const query = new URLSearchParams({ from, to })
+      return apiFetch<ExpenseReport>(`/api/reports/expenses?${query}`)
+    },
   })
 }
 

@@ -24,13 +24,8 @@ public class ExchangeRateService(
 
         var code = currency.ToUpperInvariant();
 
-        var overrideRate = await db.RateOverrides
-            .Where(r =>
-                r.ContextId == contextId &&
-                r.Currency == code &&
-                (r.PeriodId == null || r.PeriodId == periodId) &&
-                r.RateToRsd >= FxConversion.MinRateToRsd &&
-                r.RateToRsd <= FxConversion.MaxRateToRsd)
+        var overrideRate = await ValidOverrides(db, contextId)
+            .Where(r => r.Currency == code && (r.PeriodId == null || r.PeriodId == periodId))
             .Select(r => (decimal?)r.RateToRsd)
             .FirstOrDefaultAsync(ct);
         if (overrideRate is not null)
@@ -214,13 +209,17 @@ public class ExchangeRateService(
         await db.SaveChangesAsync(ct);
     }
 
+    internal static IQueryable<RateOverride> ValidOverrides(AppDbContext db, Guid contextId) =>
+        db.RateOverrides.Where(r => r.ContextId == contextId &&
+            r.RateToRsd >= FxConversion.MinRateToRsd && r.RateToRsd <= FxConversion.MaxRateToRsd);
+
+    internal static IQueryable<ExchangeRate> ValidStoredRates(AppDbContext db) =>
+        db.ExchangeRates.Where(r =>
+            r.RateToRsd >= FxConversion.MinRateToRsd && r.RateToRsd <= FxConversion.MaxRateToRsd);
+
     private Task<decimal?> FindStoredRateAsync(string code, DateOnly date, CancellationToken ct) =>
-        db.ExchangeRates
-            .Where(r =>
-                r.Currency == code &&
-                r.Date <= date &&
-                r.RateToRsd >= FxConversion.MinRateToRsd &&
-                r.RateToRsd <= FxConversion.MaxRateToRsd)
+        ValidStoredRates(db)
+            .Where(r => r.Currency == code && r.Date <= date)
             .OrderByDescending(r => r.Date)
             .Select(r => (decimal?)r.RateToRsd)
             .FirstOrDefaultAsync(ct);
@@ -276,7 +275,7 @@ public class ExchangeRateService(
         return false;
     }
 
-    private static decimal GetFallbackRate(string currency) =>
+    internal static decimal GetFallbackRate(string currency) =>
         currency.ToUpperInvariant() switch
         {
             // Last-resort only if Kurs API unreachable; approximate NBS middle.

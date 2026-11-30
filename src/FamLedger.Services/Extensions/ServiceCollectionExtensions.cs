@@ -75,6 +75,7 @@ public static class ServiceCollectionExtensions
             .AddScoped<IBudgetCalculatorService, BudgetCalculatorService>()
             .AddScoped<IExchangeRateService, ExchangeRateService>()
             .AddScoped<IExpenseService, ExpenseService>()
+            .AddScoped<IExpenseReportService, ExpenseReportService>()
             .AddScoped<ICategoryService, CategoryService>()
             .AddScoped<IRecurringExpenseService, RecurringExpenseService>()
             .AddScoped<IOneOffExpenseService, OneOffExpenseService>()
