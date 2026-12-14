@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\FamLedger.Domain\FamLedger.Domain.csproj" />
     <ProjectReference Include="..\..\src\FamLedger.Interfaces\FamLedger.Interfaces.csproj" />
     <ProjectReference Include="..\..\src\FamLedger.Common\FamLedger.Common.csproj" />
+    <ProjectReference Include="..\..\src\FamLedger.Api\FamLedger.Api.csproj" />
   </ItemGroup>
 
 </Project>

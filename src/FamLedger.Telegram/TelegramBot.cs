@@ -59,6 +59,7 @@ public class TelegramBot(
         var debtService = sp.GetRequiredService<IDebtService>();
         var budgetAlertService = sp.GetRequiredService<IBudgetAlertService>();
         var categoryLimitService = sp.GetRequiredService<ICategorySpendingLimitService>();
+        var totalLimitService = sp.GetRequiredService<ITotalSpendingLimitService>();
         var userActivity = sp.GetRequiredService<IUserActivityService>();
 
         if (update.Message is { Text: not null } msg)
@@ -102,7 +103,7 @@ public class TelegramBot(
             if (command is "статистика" or "stats")
             {
                 await HandleStatsAsync(
-                    client, chatId, user, contextService, periodService, calculator, categoryLimitService, ct);
+                    client, chatId, user, contextService, periodService, calculator, categoryLimitService, totalLimitService, ct);
                 return;
             }
 
@@ -241,7 +242,7 @@ public class TelegramBot(
             {
                 await HandleCategoryCallbackAsync(
                     client, cb, chatId, user, dialogState, expenseService,
-                    budgetAlertService, categoryLimitService, ct);
+                    budgetAlertService, categoryLimitService, totalLimitService, ct);
                 return;
             }
 
@@ -325,6 +326,7 @@ public class TelegramBot(
         IBudgetPeriodService periodService,
         IBudgetCalculatorService calculator,
         ICategorySpendingLimitService categoryLimitService,
+        ITotalSpendingLimitService totalLimitService,
         CancellationToken ct)
     {
         var spendContext = await ResolveSpendContextAsync(contextService, user.Id, user.ActiveContextId, ct);
@@ -338,9 +340,10 @@ public class TelegramBot(
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var summary = await calculator.CalculateAsync(spendContext, period, today, ct);
         var limits = await categoryLimitService.GetProgressAsync(spendContext.Id, user.Id, ct);
+        var totalLimit = await totalLimitService.GetProgressAsync(spendContext.Id, user.Id, ct);
         await client.SendSilent(chatId,
             BudgetSummaryFormatter.FormatStats(
-                summary, spendContext.BaseCurrency, spendContext.Name, limits),
+                summary, spendContext.BaseCurrency, spendContext.Name, limits, totalLimit),
             cancellationToken: ct);
     }
 
@@ -441,6 +444,7 @@ public class TelegramBot(
         IExpenseService expenseService,
         IBudgetAlertService budgetAlertService,
         ICategorySpendingLimitService categoryLimitService,
+        ITotalSpendingLimitService totalLimitService,
         CancellationToken ct)
     {
         var payload = cb.Data!["cat:".Length..];
@@ -479,6 +483,8 @@ public class TelegramBot(
                 contextId, user.Id, notifyViaTelegram: true, ct);
             await categoryLimitService.EvaluateAfterExpenseAsync(
                 contextId, user.Id, categoryId, notifyViaTelegram: true, ct);
+            await totalLimitService.EvaluateAfterExpenseAsync(
+                contextId, user.Id, notifyViaTelegram: true, ct);
         }
     }
 

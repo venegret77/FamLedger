@@ -26,7 +26,9 @@ public class BudgetController(
     IExchangeRateService exchangeRateService,
     IBudgetAlertService budgetAlertService,
     ICategorySpendingLimitService categoryLimitService,
-    IReconciliationService reconciliationService) : ControllerBase
+    ITotalSpendingLimitService totalLimitService,
+    IReconciliationService reconciliationService,
+    ILogger<BudgetController> logger) : ControllerBase
 {
     private async Task<Domain.Entities.BudgetContext> GetActiveBudgetAsync(CancellationToken ct)
     {
@@ -275,13 +277,34 @@ public class BudgetController(
 
         BudgetAlertInfo? budgetAlert = null;
         CategoryLimitAlertInfo? categoryLimitAlert = null;
+        TotalLimitAlertInfo? totalLimitAlert = null;
         if (kind == Domain.Enums.TransactionKind.Expense)
         {
             budgetAlert = await budgetAlertService.EvaluateAfterExpenseAsync(
                 context.Id, userId, notifyViaTelegram: false, ct);
-            var categoryAlerts = await categoryLimitService.EvaluateAfterExpenseAsync(
-                context.Id, userId, tx.CategoryId, notifyViaTelegram: false, ct);
-            categoryLimitAlert = categoryAlerts.FirstOrDefault();
+
+            // Расход уже сохранён: сбой проверки лимитов не должен превращать ответ в 500,
+            // а отправку уведомлений не отменяем вместе с HTTP-запросом.
+            try
+            {
+                var categoryAlerts = await categoryLimitService.EvaluateAfterExpenseAsync(
+                    context.Id, userId, tx.CategoryId, notifyViaTelegram: true, CancellationToken.None);
+                categoryLimitAlert = categoryAlerts.FirstOrDefault();
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Category limit evaluation failed after expense {TransactionId}", tx.Id);
+            }
+
+            try
+            {
+                totalLimitAlert = await totalLimitService.EvaluateAfterExpenseAsync(
+                    context.Id, userId, notifyViaTelegram: true, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Total limit evaluation failed after expense {TransactionId}", tx.Id);
+            }
         }
 
         return Ok(new
@@ -307,6 +330,15 @@ public class BudgetController(
                     categoryLimitAlert.PercentUsed,
                     categoryLimitAlert.ThresholdPercent,
                     categoryLimitAlert.OverLimit
+                },
+            totalLimitAlert = totalLimitAlert is null
+                ? null
+                : new
+                {
+                    totalLimitAlert.Message,
+                    totalLimitAlert.PercentUsed,
+                    totalLimitAlert.ThresholdPercent,
+                    totalLimitAlert.OverLimit
                 }
         });
     }

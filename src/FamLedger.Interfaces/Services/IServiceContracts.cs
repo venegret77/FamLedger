@@ -285,3 +285,33 @@ public interface ICategorySpendingLimitService
         bool notifyViaTelegram,
         CancellationToken ct = default);
 }
+
+public record TotalLimitAlertInfo(
+    string Message,
+    int PercentUsed,
+    int ThresholdPercent,
+    bool OverLimit);
+
+public interface ITotalSpendingLimitService
+{
+    Task<TotalSpendingLimit?> GetAsync(Guid contextId, Guid userId, CancellationToken ct = default);
+    Task<TotalSpendingLimit> UpsertAsync(
+        Guid contextId,
+        Guid userId,
+        decimal limitAmount,
+        IReadOnlyList<int>? thresholdPercents,
+        bool isEnabled,
+        bool isPersonalContext,
+        CancellationToken ct = default);
+    Task DeleteAsync(Guid contextId, Guid userId, CancellationToken ct = default);
+    Task<Domain.Models.TotalLimitProgress?> GetProgressAsync(
+        Guid contextId,
+        Guid userId,
+        CancellationToken ct = default);
+    Task<TotalLimitAlertInfo?> EvaluateAfterExpenseAsync(
+        Guid contextId,
+        Guid actingUserId,
+        bool notifyViaTelegram,
+        CancellationToken ct = default);
+    Task ReconcileFiresAfterSpendChangeAsync(Guid contextId, CancellationToken ct = default);
+}

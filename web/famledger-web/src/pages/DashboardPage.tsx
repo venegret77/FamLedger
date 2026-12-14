@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   useCategories,
   useCategoryLimits,
+  useTotalLimit,
   useCreateTransaction,
   useDashboard,
   usePermissions,
@@ -17,6 +18,8 @@ import { MobileMoreMenu } from '../components/layout/Navigation'
 import { useConfirmDialog } from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
 import { DashboardCategorySpend } from '../components/DashboardCategorySpend'
+import { DashboardTotalLimit } from '../components/DashboardTotalLimit'
+import { buildTotalLimitProgress } from '../lib/totalLimit'
 import { useCategorySpendRows } from '../hooks/useCategorySpendRows'
 import { formatMoney } from '../lib/format'
 import { currencyOptions } from '../api/types'
@@ -33,9 +36,11 @@ export function DashboardPage() {
   const { data: categories } = useCategories()
   const { data: transactionTotals } = useTransactionTotals()
   const { data: categoryLimits } = useCategoryLimits()
+  const { data: totalLimit } = useTotalLimit()
   const createTransaction = useCreateTransaction()
   const startNewPeriod = useStartNewPeriod()
   const categoryRows = useCategorySpendRows(transactionTotals?.categories, categoryLimits)
+  const totalProgress = buildTotalLimitProgress(totalLimit)
 
   const [mode, setMode] = useState<TxMode>('Expense')
   const [amount, setAmount] = useState('')
@@ -79,6 +84,13 @@ export function DashboardPage() {
     if (result.categoryLimitAlert) {
       const lines = result.categoryLimitAlert.message.split('\n')
       const title = lines[0] ?? 'Лимит категории'
+      const message = lines.slice(1).join('\n') || undefined
+      showToast({ title, message, tone: 'warning' })
+    }
+
+    if (result.totalLimitAlert) {
+      const lines = result.totalLimitAlert.message.split('\n')
+      const title = lines[0] ?? 'Общий лимит'
       const message = lines.slice(1).join('\n') || undefined
       showToast({ title, message, tone: 'warning' })
     }
@@ -256,6 +268,8 @@ export function DashboardPage() {
           </Button>
         </form>
       </Card>
+
+      {totalProgress && <DashboardTotalLimit progress={totalProgress} currency={currency} />}
 
       {categoryRows.length > 0 && (
         <DashboardCategorySpend rows={categoryRows} currency={currency} />

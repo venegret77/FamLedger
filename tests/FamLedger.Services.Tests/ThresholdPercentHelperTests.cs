@@ -22,4 +22,18 @@ public class ThresholdPercentHelperTests
 
         Assert.Equal([80], newly);
     }
+
+    [Theory]
+    [InlineData(0, 100, 0)]
+    [InlineData(50, 100, 50)]
+    [InlineData(1, 200, 1)]
+    [InlineData(1, 3, 33)]
+    [InlineData(2, 3, 67)]
+    [InlineData(150, 100, 150)]
+    [InlineData(10, 0, 0)]
+    [InlineData(10, -5, 0)]
+    public void PercentUsed_Should_RoundAwayFromZeroAndGuardZeroLimit(decimal spent, decimal limit, int expected)
+    {
+        Assert.Equal(expected, ThresholdPercentHelper.PercentUsed(spent, limit));
+    }
 }

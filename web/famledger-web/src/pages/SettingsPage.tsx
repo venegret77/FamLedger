@@ -34,6 +34,7 @@ import {
 } from '../components/ThresholdEditor'
 import { CategorySpendProgressList } from '../components/CategorySpendProgress'
 import { SortableCategoryList } from '../components/SortableCategoryList'
+import { TotalLimitCard } from '../components/TotalLimitCard'
 import { useCategorySpendRows } from '../hooks/useCategorySpendRows'
 import { useToast } from '../components/ui/Toast'
 import { ApiError } from '../api/client'
@@ -569,6 +570,8 @@ export function SettingsPage() {
                   </>
                 )}
               </Card>
+
+              <TotalLimitCard currency={settings.baseCurrency} />
 
               <Card>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

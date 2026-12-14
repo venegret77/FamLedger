@@ -19,6 +19,7 @@ import type {
   ReminderAudience,
   ReminderSchedule,
   CategorySpendingLimit,
+  TotalSpendingLimit,
   ReconciliationManualInput,
   ReconciliationView,
   SavingsResponse,
@@ -46,6 +47,7 @@ export const queryKeys = {
   contexts: ['contexts'] as const,
   reminders: ['reminders'] as const,
   categoryLimits: ['category-limits'] as const,
+  totalLimit: ['total-limit'] as const,
   reconciliation: ['reconciliation'] as const,
 }
 
@@ -172,6 +174,7 @@ export function useCreateTransaction() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard, refetchType: 'all' })
       void queryClient.invalidateQueries({ queryKey: queryKeys.transactions, refetchType: 'all' })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.totalLimit })
     },
   })
 }
@@ -777,6 +780,7 @@ export function useDeleteTransaction() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.transactions, refetchType: 'all' })
       await queryClient.invalidateQueries({ queryKey: queryKeys.dashboard, refetchType: 'all' })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.totalLimit })
     },
   })
 }
@@ -994,6 +998,44 @@ export function useDeleteCategoryLimit() {
       apiFetch<void>(`/api/category-limits/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.categoryLimits })
+    },
+  })
+}
+
+export function useTotalLimit() {
+  return useQuery({
+    queryKey: queryKeys.totalLimit,
+    queryFn: async () =>
+      (await apiFetch<TotalSpendingLimit | undefined>('/api/total-limit')) ?? null,
+  })
+}
+
+export function useSaveTotalLimit() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: {
+      limitAmount: number
+      thresholdPercents: number[]
+      isEnabled: boolean
+    }) =>
+      apiFetch<TotalSpendingLimit>('/api/total-limit', {
+        method: 'PUT',
+        body: payload,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.totalLimit })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard, refetchType: 'all' })
+    },
+  })
+}
+
+export function useDeleteTotalLimit() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<void>('/api/total-limit', { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.totalLimit })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard, refetchType: 'all' })
     },
   })
 }

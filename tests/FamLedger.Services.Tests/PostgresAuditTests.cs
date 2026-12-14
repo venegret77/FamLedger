@@ -192,7 +192,8 @@ public sealed class PostgresAuditTests(PostgresAuditFixture fixture) : IClassFix
 
         var expense = new ExpenseService(db, NewPeriodService(db), Mock.Of<IExchangeRateService>(),
             Mock.Of<IRedisService>(), Mock.Of<IUserActivityService>(),
-            Mock.Of<IBudgetAlertService>(), Mock.Of<ICategorySpendingLimitService>());
+            Mock.Of<IBudgetAlertService>(), Mock.Of<ICategorySpendingLimitService>(),
+            Mock.Of<ITotalSpendingLimitService>());
         await Assert.ThrowsAsync<ArgumentException>(() =>
             expense.AddAsync(family.Id, member.UserId, 30, "RSD", wrongCategory.Id, null, null));
         await Assert.ThrowsAsync<ArgumentException>(() =>
@@ -201,6 +202,32 @@ public sealed class PostgresAuditTests(PostgresAuditFixture fixture) : IClassFix
         var transaction = await expense.AddAsync(family.Id, member.UserId, 30, "RSD", null, null, null);
         await Assert.ThrowsAsync<KeyNotFoundException>(() => expense.DeleteAsync(transaction.Id, otherMember.UserId));
         Assert.True(await db.Transactions.AnyAsync(row => row.Id == transaction.Id));
+    }
+
+    [PostgresFact]
+    public async Task TotalSpendingLimitIsUniquePerBudgetAndFiresCascadeWithIt()
+    {
+        await using var db = fixture.Open();
+        var (family, head) = await SeedBudgetAsync(db);
+        var service = new TotalSpendingLimitService(
+            db, NewPeriodService(db), Mock.Of<INotificationService>());
+        var saved = await service.UpsertAsync(
+            family.Id, head.UserId, 1000, null, true, isPersonalContext: false);
+        var again = await service.UpsertAsync(
+            family.Id, head.UserId, 2000, [50], true, isPersonalContext: false);
+        Assert.Equal(saved.Id, again.Id);
+        Assert.Equal(1, await db.TotalSpendingLimits.CountAsync(row => row.ContextId == family.Id));
+
+        db.TotalSpendingLimits.Add(new TotalSpendingLimit { ContextId = family.Id, CreatedByUserId = head.UserId, LimitAmount = 1 });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        db.ChangeTracker.Clear();
+
+        var period = await NewPeriodService(db).EnsureActivePeriodAsync(family);
+        db.TotalLimitThresholdFires.Add(new TotalLimitThresholdFire
+            { LimitId = saved.Id, PeriodId = period.Id, ThresholdPercent = 50 });
+        await db.SaveChangesAsync();
+        await service.DeleteAsync(family.Id, head.UserId);
+        Assert.False(await db.TotalLimitThresholdFires.AnyAsync(row => row.LimitId == saved.Id));
     }
 
     private static async Task<(BudgetContext Budget, ContextMember Head)> SeedBudgetAsync(AppDbContext db)

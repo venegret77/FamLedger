@@ -25,6 +25,7 @@ builder.Services.PostConfigure<AppSettings>(options => options.JwtSecret = jwtSe
 
 builder.Services.AddFamLedgerDb(builder.Configuration);
 builder.Services.AddFamLedgerRedis(builder.Configuration);
+builder.Services.AddFamLedgerTelegramSender(builder.Configuration);
 builder.Services.AddFamLedgerServices(includeTelegramBot: false);
 builder.Services.AddFamLedgerAuth();
 
@@ -84,6 +85,9 @@ builder.Services.AddHealthChecks()
     .AddRedis(builder.Configuration["Redis:ConnectionString"] ?? builder.Configuration["REDIS_CONNECTION_STRING"] ?? "localhost:6382");
 
 var app = builder.Build();
+
+if (app.Services.GetService<Telegram.Bot.ITelegramBotClient>() is null)
+    app.Logger.LogWarning("TELEGRAM_BOT_TOKEN is empty: Telegram notifications from the API are disabled");
 
 using (var scope = app.Services.CreateScope())
 {

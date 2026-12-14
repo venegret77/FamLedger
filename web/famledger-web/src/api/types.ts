@@ -74,11 +74,19 @@ export interface CategoryLimitAlertPayload {
   overLimit: boolean
 }
 
+export interface TotalLimitAlertPayload {
+  message: string
+  percentUsed: number
+  thresholdPercent: number
+  overLimit: boolean
+}
+
 export interface CreateTransactionResponse {
   id: string
   kind: string
   budgetAlert?: BudgetAlertPayload | null
   categoryLimitAlert?: CategoryLimitAlertPayload | null
+  totalLimitAlert?: TotalLimitAlertPayload | null
 }
 
 export interface RecurringExpense {
@@ -333,6 +341,22 @@ export interface CategorySpendingLimit {
   createdByUserId: string
   createdByName?: string
   canEdit: boolean
+  createdAtUtc: string
+  updatedAtUtc: string
+}
+
+export interface TotalSpendingLimit {
+  id: string
+  limitAmount: number
+  thresholdPercents: number[]
+  audience: ReminderAudience
+  isEnabled: boolean
+  createdByUserId: string
+  createdByName?: string
+  canEdit: boolean
+  /** Server-side progress; null when the limit is disabled. */
+  spent?: number | null
+  percentUsed?: number | null
   createdAtUtc: string
   updatedAtUtc: string
 }

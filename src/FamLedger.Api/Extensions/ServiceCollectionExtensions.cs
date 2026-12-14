@@ -12,6 +12,9 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddFamLedgerRedis(this IServiceCollection services, IConfiguration configuration) =>
         FamLedger.Services.Extensions.ServiceCollectionExtensions.AddFamLedgerRedis(services, configuration);
 
+    public static IServiceCollection AddFamLedgerTelegramSender(this IServiceCollection services, IConfiguration configuration) =>
+        FamLedger.Services.Extensions.ServiceCollectionExtensions.AddFamLedgerTelegramSender(services, configuration);
+
     public static IServiceCollection AddFamLedgerServices(this IServiceCollection services, bool includeTelegramBot = false) =>
         FamLedger.Services.Extensions.ServiceCollectionExtensions.AddFamLedgerServices(services, includeTelegramBot);
 }

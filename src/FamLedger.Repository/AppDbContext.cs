@@ -32,6 +32,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<UserActivityState> UserActivityStates => Set<UserActivityState>();
     public DbSet<CategorySpendingLimit> CategorySpendingLimits => Set<CategorySpendingLimit>();
     public DbSet<CategoryLimitThresholdFire> CategoryLimitThresholdFires => Set<CategoryLimitThresholdFire>();
+    public DbSet<TotalSpendingLimit> TotalSpendingLimits => Set<TotalSpendingLimit>();
+    public DbSet<TotalLimitThresholdFire> TotalLimitThresholdFires => Set<TotalLimitThresholdFire>();
     public DbSet<PeriodReconciliation> PeriodReconciliations => Set<PeriodReconciliation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -284,6 +286,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable("category_limit_threshold_fires");
             e.HasKey(x => new { x.LimitId, x.ThresholdPercent });
             e.HasOne(x => x.Limit).WithMany(x => x.ThresholdFires).HasForeignKey(x => x.LimitId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TotalSpendingLimit>(e =>
+        {
+            e.ToTable("total_spending_limits");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.ContextId).IsUnique();
+            e.Property(x => x.LimitAmount).HasPrecision(18, 2);
+            e.Property(x => x.ThresholdPercents);
+            e.HasOne(x => x.Context).WithMany().HasForeignKey(x => x.ContextId);
+            e.HasOne(x => x.CreatedByUser).WithMany().HasForeignKey(x => x.CreatedByUserId);
+        });
+
+        modelBuilder.Entity<TotalLimitThresholdFire>(e =>
+        {
+            e.ToTable("total_limit_threshold_fires");
+            e.HasKey(x => new { x.LimitId, x.PeriodId, x.ThresholdPercent });
+            e.HasOne(x => x.Limit).WithMany(x => x.ThresholdFires).HasForeignKey(x => x.LimitId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Period).WithMany().HasForeignKey(x => x.PeriodId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

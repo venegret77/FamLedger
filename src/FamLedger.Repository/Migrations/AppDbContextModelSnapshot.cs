@@ -869,6 +869,69 @@ namespace FamLedger.Repository.Migrations
                     b.ToTable("savings_entries", (string)null);
                 });
 
+            modelBuilder.Entity("FamLedger.Domain.Entities.TotalLimitThresholdFire", b =>
+                {
+                    b.Property<Guid>("LimitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ThresholdPercent")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FiredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("LimitId", "PeriodId", "ThresholdPercent");
+
+                    b.HasIndex("PeriodId");
+
+                    b.ToTable("total_limit_threshold_fires", (string)null);
+                });
+
+            modelBuilder.Entity("FamLedger.Domain.Entities.TotalSpendingLimit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ContextId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("LimitAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.PrimitiveCollection<int[]>("ThresholdPercents")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContextId")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("total_spending_limits", (string)null);
+                });
+
             modelBuilder.Entity("FamLedger.Domain.Entities.Transaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1389,6 +1452,44 @@ namespace FamLedger.Repository.Migrations
                     b.Navigation("Period");
                 });
 
+            modelBuilder.Entity("FamLedger.Domain.Entities.TotalLimitThresholdFire", b =>
+                {
+                    b.HasOne("FamLedger.Domain.Entities.TotalSpendingLimit", "Limit")
+                        .WithMany("ThresholdFires")
+                        .HasForeignKey("LimitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FamLedger.Domain.Entities.BudgetPeriod", "Period")
+                        .WithMany()
+                        .HasForeignKey("PeriodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Limit");
+
+                    b.Navigation("Period");
+                });
+
+            modelBuilder.Entity("FamLedger.Domain.Entities.TotalSpendingLimit", b =>
+                {
+                    b.HasOne("FamLedger.Domain.Entities.BudgetContext", "Context")
+                        .WithMany()
+                        .HasForeignKey("ContextId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FamLedger.Domain.Entities.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Context");
+
+                    b.Navigation("CreatedByUser");
+                });
+
             modelBuilder.Entity("FamLedger.Domain.Entities.Transaction", b =>
                 {
                     b.HasOne("FamLedger.Domain.Entities.Category", "Category")
@@ -1522,6 +1623,11 @@ namespace FamLedger.Repository.Migrations
                 });
 
             modelBuilder.Entity("FamLedger.Domain.Entities.Reminder", b =>
+                {
+                    b.Navigation("ThresholdFires");
+                });
+
+            modelBuilder.Entity("FamLedger.Domain.Entities.TotalSpendingLimit", b =>
                 {
                     b.Navigation("ThresholdFires");
                 });

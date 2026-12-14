@@ -156,9 +156,7 @@ public class CategorySpendingLimitService(
         return limits.Select(limit =>
         {
             spentByCategory.TryGetValue(limit.CategoryId, out var spent);
-            var percent = limit.LimitAmount <= 0
-                ? 0
-                : (int)Math.Round(spent / limit.LimitAmount * 100m, MidpointRounding.AwayFromZero);
+            var percent = ThresholdPercentHelper.PercentUsed(spent, limit.LimitAmount);
             return new CategoryLimitProgress(limit.Category.Name, spent, limit.LimitAmount, percent);
         }).ToList();
     }
@@ -191,9 +189,7 @@ public class CategorySpendingLimitService(
                     t.Kind == TransactionKind.Expense)
                 .SumAsync(t => (decimal?)t.BaseAmount, ct) ?? 0m;
 
-            var percentUsed = limit.LimitAmount <= 0
-                ? 0
-                : (int)Math.Round(spent / limit.LimitAmount * 100m, MidpointRounding.AwayFromZero);
+            var percentUsed = ThresholdPercentHelper.PercentUsed(spent, limit.LimitAmount);
 
             await ClearUncrossedFiresAsync(limit.Id, percentUsed, today, ct);
         }
@@ -239,8 +235,7 @@ public class CategorySpendingLimitService(
             if (!appliesToActor) continue;
             if (limit.LimitAmount <= 0) continue;
 
-            var percentUsed = (int)Math.Round(
-                spent / limit.LimitAmount * 100m, MidpointRounding.AwayFromZero);
+            var percentUsed = ThresholdPercentHelper.PercentUsed(spent, limit.LimitAmount);
             var thresholds = ThresholdPercentHelper.Normalize(
                 limit.ThresholdPercents, ThresholdPercentHelper.DefaultCategoryLimit);
 

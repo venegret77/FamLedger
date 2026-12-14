@@ -9,7 +9,8 @@ public static class BudgetSummaryFormatter
         BudgetSummary summary,
         string currency,
         string? contextName = null,
-        IReadOnlyList<CategoryLimitProgress>? categoryLimits = null)
+        IReadOnlyList<CategoryLimitProgress>? categoryLimits = null,
+        TotalLimitProgress? totalLimit = null)
     {
         var sb = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(contextName))
@@ -25,8 +26,22 @@ public static class BudgetSummaryFormatter
             sb.AppendLine($"Пополнения: {MoneyFormatter.Format(summary.TopUps, currency)}");
         sb.Append($"Дней осталось: {summary.DaysRemaining}");
 
+        AppendTotalLimit(sb, currency, totalLimit);
         AppendCategoryLimits(sb, currency, categoryLimits);
         return sb.ToString();
+    }
+
+    public static void AppendTotalLimit(StringBuilder sb, string currency, TotalLimitProgress? totalLimit)
+    {
+        if (totalLimit is null)
+            return;
+
+        sb.AppendLine();
+        sb.AppendLine();
+        var spent = MoneyFormatter.Format(totalLimit.Spent, currency);
+        var cap = MoneyFormatter.Format(totalLimit.LimitAmount, currency);
+        var mark = totalLimit.PercentUsed >= 100 ? "⚠️ " : totalLimit.PercentUsed >= 75 ? "🟡 " : "• ";
+        sb.Append($"📌 Общий лимит: {mark}{spent} / {cap} ({totalLimit.PercentUsed}%)");
     }
 
     public static void AppendCategoryLimits(

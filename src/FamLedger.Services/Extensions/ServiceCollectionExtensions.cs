@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
+using Telegram.Bot;
 
 namespace FamLedger.Services.Extensions;
 
@@ -16,7 +17,7 @@ public static class ServiceCollectionExtensions
         services.Configure<AppSettings>(configuration.GetSection("App"));
         services.Configure<AppSettings>(options =>
         {
-            options.TelegramBotToken = configuration["TELEGRAM_BOT_TOKEN"] ?? configuration["App:TelegramBotToken"] ?? string.Empty;
+            options.TelegramBotToken = ResolveTelegramBotToken(configuration);
             options.JwtSecret = configuration["JWT_SECRET"] ?? configuration["App:JwtSecret"] ?? options.JwtSecret;
             options.MinioAccessKey = configuration["MINIO_ROOT_USER"] ?? configuration["App:MinioAccessKey"] ?? options.MinioAccessKey;
             options.MinioSecretKey = configuration["MINIO_ROOT_PASSWORD"] ?? configuration["App:MinioSecretKey"] ?? options.MinioSecretKey;
@@ -27,6 +28,21 @@ public static class ServiceCollectionExtensions
                 ?? options.WebPublicUrl;
         });
         services.AddSingleton<IAppSettings>(sp => sp.GetRequiredService<IOptions<AppSettings>>().Value);
+        return services;
+    }
+
+    public static string ResolveTelegramBotToken(IConfiguration configuration) =>
+        configuration["TELEGRAM_BOT_TOKEN"] ?? configuration["App:TelegramBotToken"] ?? string.Empty;
+
+    /// <summary>
+    /// Registers a send-only Telegram client (no polling, no handlers) for hosts that only push notifications.
+    /// Does nothing when the token is empty: notifications are then skipped (dev).
+    /// </summary>
+    public static IServiceCollection AddFamLedgerTelegramSender(this IServiceCollection services, IConfiguration configuration)
+    {
+        var token = ResolveTelegramBotToken(configuration);
+        if (!string.IsNullOrWhiteSpace(token))
+            services.AddSingleton<ITelegramBotClient>(_ => new TelegramBotClient(token));
         return services;
     }
 
@@ -87,6 +103,7 @@ public static class ServiceCollectionExtensions
             .AddScoped<IBudgetAlertService, BudgetAlertService>()
             .AddScoped<IUserActivityService, UserActivityService>()
             .AddScoped<ICategorySpendingLimitService, CategorySpendingLimitService>()
+            .AddScoped<ITotalSpendingLimitService, TotalSpendingLimitService>()
             .AddScoped<IReconciliationService, ReconciliationService>()
             .AddScoped<IAuthService, AuthService>()
             .AddScoped<ILoginTokenService, LoginTokenService>()
@@ -98,7 +115,7 @@ public static class ServiceCollectionExtensions
             services.AddScoped<INotificationService>(sp =>
                 new NotificationService(
                     sp.GetRequiredService<AppDbContext>(),
-                    sp.GetRequiredService<Telegram.Bot.ITelegramBotClient>(),
+                    sp.GetRequiredService<ITelegramBotClient>(),
                     sp.GetRequiredService<IHttpClientFactory>(),
                     sp.GetRequiredService<IOptions<AppSettings>>(),
                     sp.GetRequiredService<WebhookDestinations>()));
@@ -108,7 +125,7 @@ public static class ServiceCollectionExtensions
             services.AddScoped<INotificationService>(sp =>
                 new NotificationService(
                     sp.GetRequiredService<AppDbContext>(),
-                    null,
+                    sp.GetService<ITelegramBotClient>(),
                     sp.GetRequiredService<IHttpClientFactory>(),
                     sp.GetRequiredService<IOptions<AppSettings>>(),
                     sp.GetRequiredService<WebhookDestinations>()));

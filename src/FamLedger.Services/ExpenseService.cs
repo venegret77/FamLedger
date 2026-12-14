@@ -14,7 +14,8 @@ public class ExpenseService(
     IRedisService redis,
     IUserActivityService userActivity,
     IBudgetAlertService budgetAlertService,
-    ICategorySpendingLimitService categoryLimitService) : IExpenseService
+    ICategorySpendingLimitService categoryLimitService,
+    ITotalSpendingLimitService totalLimitService) : IExpenseService
 {
     public async Task<Transaction> AddAsync(
         Guid contextId,
@@ -92,6 +93,7 @@ public class ExpenseService(
         {
             await budgetAlertService.ReconcileFiresAfterSpendChangeAsync(tx.ContextId, ct);
             await categoryLimitService.ReconcileFiresAfterSpendChangeAsync(tx.ContextId, tx.CategoryId, ct);
+            await totalLimitService.ReconcileFiresAfterSpendChangeAsync(tx.ContextId, ct);
         }
     }
 }

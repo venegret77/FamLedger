@@ -35,6 +35,7 @@ services:
       App__MinioSecretKey: ${MINIO_ROOT_PASSWORD:-minioadmin}
       App__MinioBucket: ${MINIO_BUCKET:-famledger}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
     ports:
       - "127.0.0.1:8080:8080"
     networks:
